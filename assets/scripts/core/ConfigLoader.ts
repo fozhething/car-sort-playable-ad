@@ -4,6 +4,7 @@ import { AssetsManager } from './AssetsManager';
 
 const LEVELS_BUNDLE = 'resources';
 const LEVELS_PATH = 'config/levels';
+const PLAYABLE_LEVELS_PATH = 'config/playable-levels';
 
 function isFiniteNumber(v: any): v is number {
   return typeof v === 'number' && isFinite(v);
@@ -24,9 +25,18 @@ export class ConfigLoader {
 
   /** 从 resources:config/levels 加载并归一化全部关卡；整体结构非法时 reject */
   static async loadAll(): Promise<Map<number, LevelConfig>> {
-    const data = await AssetsManager.loadJson(LEVELS_BUNDLE, LEVELS_PATH);
+    return ConfigLoader._loadFromPath(LEVELS_PATH);
+  }
+
+  /** 从 resources:config/playable-levels 加载试玩关卡（只含试玩所需的短关） */
+  static async loadPlayable(): Promise<Map<number, LevelConfig>> {
+    return ConfigLoader._loadFromPath(PLAYABLE_LEVELS_PATH);
+  }
+
+  private static async _loadFromPath(path: string): Promise<Map<number, LevelConfig>> {
+    const data = await AssetsManager.loadJson(LEVELS_BUNDLE, path);
     if (!data || typeof data !== 'object' || !Array.isArray(data.levels)) {
-      throw new Error('config/levels 数据非法: 缺少 levels 数组');
+      throw new Error(`${path} 数据非法: 缺少 levels 数组`);
     }
     const result = new Map<number, LevelConfig>();
     let skipped = 0;
@@ -44,7 +54,7 @@ export class ConfigLoader {
       result.set(normalized.levelId, normalized);
     }
     if (data.levels.length > 0 && result.size === 0) {
-      throw new Error('config/levels 数据非法: 没有任何合法关卡');
+      throw new Error(`${path} 数据非法: 没有任何合法关卡`);
     }
     ConfigLoader._levels = result;
     ConfigLoader._loaded = true;

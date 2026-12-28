@@ -7,7 +7,8 @@ import { RoleView } from '../game/RoleView';
 import { GMLayer } from '../layers/GMLayer';
 import { LoadingLayer } from '../layers/LoadingLayer';
 import { PlatformManager } from '../platform/PlatformManager';
-import { ALL_UI_IDS, UI_CONFIG } from '../ui/GameUIConfig';
+import { PLAYABLE_SETTINGS, isPlayableEnabled, setPlayableRuntimeActive } from '../playable/PlayableConfig';
+import { ALL_UI_IDS, UI_CONFIG, UIID } from '../ui/GameUIConfig';
 import { LayerManager } from '../ui/LayerManager';
 import { AssetsManager } from './AssetsManager';
 import { AudioManager } from './AudioManager';
@@ -17,6 +18,7 @@ import { UserData } from './UserData';
 const { ccclass, property } = _decorator;
 
 const START_BUNDLES = ['Audio', 'UI', 'CarColorsCharacter', 'CarColorsCars'];
+const PLAYABLE_BUNDLES = ['UI', 'CarColorsCharacter', 'CarColorsCars'];
 
 @ccclass('Root')
 export class Root extends Component {
@@ -33,6 +35,7 @@ export class Root extends Component {
   private _loadingText: Label | null = null;
   private _started = false;
   private _bootstrapped = false;
+  private _playableBootstrapped = false;
   private _gmScheduled = false;
   private _appLifecycleBound = false;
 
@@ -68,13 +71,12 @@ export class Root extends Component {
         // 性能面板只用于调试，失败不影响游戏启动
       }
     }
-    // 启动时按设备 benchmarkLevel 选画质档（低端机降角色同屏上限/帧率）
-    try {
-      setQualityTier(tierFromBenchmark(PlatformManager.instance.getBenchmarkLevel()));
-      game.frameRate = getQuality().targetFps;
-    } catch (e) {
-      setQualityTier('high');
+    if (isPlayableEnabled()) {
+      void this._runPlayableStartup();
+      return;
     }
+    // 启动时按设备 benchmarkLevel 选画质档（低端机降角色同屏上限/帧率）
+    this._applyStartupQuality();
     UserData.load();
     PlatformManager.instance.init();
     AudioManager.init(this.node.addComponent(AudioSource) as AudioSource);
@@ -83,6 +85,69 @@ export class Root extends Component {
     if (this._loadingLayer) this._loadingLayer.show();
     else if (this._loadingNode) this._loadingNode.active = true;
     void this._runStartup();
+  }
+
+  private _applyStartupQuality(): void {
+    try {
+      setQualityTier(tierFromBenchmark(PlatformManager.instance.getBenchmarkLevel()));
+      game.frameRate = getQuality().targetFps;
+    } catch (e) {
+      setQualityTier('high');
+    }
+  }
+
+  /**
+   * Playable 启动链：不初始化广告/分享/存档/GM，只加载试玩关卡和必要资源，
+   * 完成后直接打开 GamePage，不经过 HomePage。
+   */
+  private async _runPlayableStartup(): Promise<void> {
+    try {
+      this._applyStartupQuality();
+      UserData.initForPlayable();
+      AudioManager.setSilent(true);
+      AudioManager.init(null);
+      LayerManager.init(find('UI'));
+      if (this._loadingLayer) this._loadingLayer.show();
+      else if (this._loadingNode) this._loadingNode.active = true;
+      await this._bootstrapPlayable((progress, text) => this._applyProgress(progress, text));
+      setPlayableRuntimeActive(true);
+      const page = await LayerManager.open(UIID.GamePage, { level: PLAYABLE_SETTINGS.levelId });
+      if (!page) throw new Error('打开试玩页面失败');
+      if (this._loadingLayer) this._loadingLayer.hide();
+      else if (this._loadingNode) this._loadingNode.active = false;
+    } catch (e) {
+      setPlayableRuntimeActive(false);
+      console.error('[Root] 试玩资源加载失败:', e);
+      this._applyProgress(0, '资源加载失败');
+      if (this._loadingText) this._loadingText.string = '资源加载失败';
+      LayerManager.toast('资源加载失败，请重启');
+    }
+  }
+
+  private async _bootstrapPlayable(onProgress?: (progress: number, text?: string) => void): Promise<void> {
+    if (this._playableBootstrapped) return;
+    const report = (p: number, text?: string): void => {
+      if (onProgress) onProgress(p, text);
+    };
+    report(0, `资源包 0/${PLAYABLE_BUNDLES.length}`);
+    await AssetsManager.preloadBundles(PLAYABLE_BUNDLES, (loaded, total) => {
+      report((0.3 * loaded) / total, `资源包 ${loaded}/${total}`);
+    });
+    report(0.32, '加载试玩关卡');
+    await ConfigLoader.loadPlayable();
+    report(0.4, '加载界面');
+    await AssetsManager.loadPrefab('UI', 'GamePage');
+    report(0.55, '加载角色与车辆');
+    await Promise.all([
+      AssetsManager.loadPrefab('CarColorsCharacter', 'character_man'),
+      RoleView.preloadMaterials(),
+      AssetsManager.loadPrefab('CarColorsCars', 'Sedan'),
+      AssetsManager.loadPrefab('CarColorsCars', 'Bus'),
+      AssetsManager.loadPrefab('CarColorsCars', 'Minivan'),
+      AssetsManager.loadPrefab('CarColorsCars', 'carbox'),
+    ]);
+    report(1, '加载完成');
+    this._playableBootstrapped = true;
   }
 
   private async _runStartup(): Promise<void> {

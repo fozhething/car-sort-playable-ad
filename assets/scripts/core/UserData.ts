@@ -28,6 +28,13 @@ export class UserData {
     return UserData._loaded;
   }
 
+  /** Playable 模式：使用默认设置、不读取也不写入本地存档 */
+  static initForPlayable(): UserSaveData {
+    UserData._data = defaultData();
+    UserData._loaded = true;
+    return UserData._data;
+  }
+
   static load(): UserSaveData {
     const merged = defaultData();
     const saved = StorageManager.getJSON<any>(StorageManager.SAVE_KEY, null);

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "levelCount": 1,
+  "levels": [
+    {
+      "levelId": 1,
+      "cars": [
+        { "type": "Sedan", "color": "Blue", "x": 0.413, "z": 2.55901, "rotY": 45.000002 },
+        { "type": "Sedan", "color": "Green", "x": -1.29, "z": -1.290002, "rotY": -134.999999 },
+        { "type": "Bus", "color": "Yellow", "x": -2.359, "z": 2.359009, "rotY": -45.000002 },
+        { "type": "Minivan", "color": "Red", "x": 1.158, "z": -0.446002, "rotY": 134.999999 }
+      ],
+      "garages": []
+    }
+  ]
+}

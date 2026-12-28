@@ -1,0 +1,11 @@
+{
+  "name": "playable-builder",
+  "version": "1.0.0",
+  "package_version": 2,
+  "editor": ">=3.8.0",
+  "description": "Web Mobile 构建完成后自动打包并校验抖音 Playable 素材",
+  "main": "./main.js",
+  "contributions": {
+    "builder": "./builder.js"
+  }
+}

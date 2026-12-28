@@ -13,6 +13,16 @@ export class AudioManager {
   private static _bgmPausedBySetting = false;
   /** 是否因切后台/系统音频打断而暂停了 BGM，回前台时恢复 */
   private static _bgmPausedByBackground = false;
+  /** Playable 静音模式：不加载/不播放音频，也不输出未加载警告 */
+  private static _silent = false;
+
+  static get silent(): boolean {
+    return AudioManager._silent;
+  }
+
+  static setSilent(silent: boolean): void {
+    AudioManager._silent = !!silent;
+  }
 
   static init(source: AudioSource | null): void {
     AudioManager._source = source;
@@ -24,6 +34,7 @@ export class AudioManager {
 
   /** 从 Audio bundle 预加载音频。names 可传数组（逻辑名=路径）或 { 逻辑名: 路径 } */
   static async loadClips(names: string[] | Record<string, string>): Promise<void> {
+    if (AudioManager._silent) return;
     const record = names && !Array.isArray(names) ? (names as Record<string, string>) : {};
     const entries: Array<[string, string]> = Array.isArray(names)
       ? names.map((n) => [n, n] as [string, string])
@@ -46,6 +57,7 @@ export class AudioManager {
   }
 
   static playBgm(name: string): void {
+    if (AudioManager._silent) return;
     AudioManager._currentBgm = name;
     const clip = AudioManager._clips.get(name);
     if (!clip) {
@@ -76,7 +88,7 @@ export class AudioManager {
 
   /** 切后台/系统音频打断：暂停 BGM（平台不会替我们暂停，需要自己处理） */
   static onAppHide(): void {
-    if (AudioManager._bgmPausedByBackground) return;
+    if (AudioManager._silent || AudioManager._bgmPausedByBackground) return;
     const src = AudioManager._source;
     if (!src || !AudioManager._currentBgm) return;
     if (!UserData.data.bgmOn || AudioManager._bgmPausedBySetting) return;
@@ -86,7 +98,7 @@ export class AudioManager {
 
   /** 回前台/音频打断结束：恢复此前因切后台暂停的 BGM */
   static onAppShow(): void {
-    if (!AudioManager._bgmPausedByBackground) return;
+    if (AudioManager._silent || !AudioManager._bgmPausedByBackground) return;
     AudioManager._bgmPausedByBackground = false;
     const src = AudioManager._source;
     if (!src || !UserData.data.bgmOn) return;
@@ -133,6 +145,7 @@ export class AudioManager {
   }
 
   static playOneShot(name: string, volume = 1): boolean {
+    if (AudioManager._silent) return false;
     if (!UserData.data.sfxOn) return false;
     const clip = AudioManager._clips.get(name);
     if (!clip) {
@@ -148,6 +161,7 @@ export class AudioManager {
   /** 测试用：清空状态 */
   static resetForTest(): void {
     AudioManager._source = null;
+    AudioManager._silent = false;
     AudioManager._clips.clear();
     AudioManager._currentBgm = null;
     AudioManager._bgmPausedBySetting = false;

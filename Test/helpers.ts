@@ -198,6 +198,8 @@ function wrapDelay(entry: any, delay?: number): any {
 export interface DefaultLoaderOptions {
   /** 关卡文件内容（{version,levelCount,levels}）或关卡数组；缺省使用 makeSmallLevel(1) */
   levels?: any;
+  /** 试玩关卡文件内容（config/playable-levels）；缺省取 levels 第一关 */
+  playableLevels?: any;
   /** 覆盖指定资源：key 为 `bundle:path` */
   overrides?: Record<string, any>;
   /** 省略的 UI 预制体名（模拟缺失/加载失败） */
@@ -210,13 +212,18 @@ export function installDefaultBundleLoader(options: DefaultLoaderOptions = {}): 
   const m = getMock();
   m.reset();
   (cc as any).PhysicsSystem.instance.reset();
-  const { levels, overrides = {}, omitPrefabs = [], delay } = options;
+  const { levels, playableLevels, overrides = {}, omitPrefabs = [], delay } = options;
 
   const levelFile = Array.isArray(levels)
     ? { version: 1, levelCount: levels.length, levels }
     : levels && levels.levels
       ? levels
       : { version: 1, levelCount: 1, levels: [makeSmallLevel(1)] };
+  const playableFile = Array.isArray(playableLevels)
+    ? { version: 1, levelCount: playableLevels.length, levels: playableLevels }
+    : playableLevels && playableLevels.levels
+      ? playableLevels
+      : { version: 1, levelCount: 1, levels: [levelFile.levels[0]] };
 
   const uiBuilders: Record<string, () => any> = {
     HomePage: makeHomePage,
@@ -254,6 +261,7 @@ export function installDefaultBundleLoader(options: DefaultLoaderOptions = {}): 
   }
   const resourcesAssets: Record<string, any> = {
     'config/levels': () => new ccAny.JsonAsset({ json: levelFile }),
+    'config/playable-levels': () => new ccAny.JsonAsset({ json: playableFile }),
   };
 
   const bundles: Array<[string, Record<string, any>]> = [

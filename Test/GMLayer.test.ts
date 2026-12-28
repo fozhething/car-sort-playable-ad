@@ -12,6 +12,7 @@ import { UserData } from '../assets/scripts/core/UserData';
 import { GamePage } from '../assets/scripts/layers/GamePage';
 import { GMLayer } from '../assets/scripts/layers/GMLayer';
 import { PlatformManager } from '../assets/scripts/platform/PlatformManager';
+import { setPlayableEnabledForTest, setPlayableRuntimeActive } from '../assets/scripts/playable/PlayableConfig';
 import { LayerManager } from '../assets/scripts/ui/LayerManager';
 import { LayerType, UIID } from '../assets/scripts/ui/GameUIConfig';
 import {
@@ -47,6 +48,8 @@ function resetStatics(): void {
   EventManager.clear();
   GamePage.current = null;
   PlatformManager.resetForTest();
+  setPlayableEnabledForTest(false);
+  setPlayableRuntimeActive(false);
   GMLayer.resetForTest();
   delete (globalThis as any).wx;
   delete (globalThis as any).location;

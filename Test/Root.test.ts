@@ -17,6 +17,7 @@ import {
 import { GamePage } from '../assets/scripts/layers/GamePage';
 import { HomePage } from '../assets/scripts/layers/HomePage';
 import { PlatformManager } from '../assets/scripts/platform/PlatformManager';
+import { setPlayableEnabledForTest, setPlayableRuntimeActive } from '../assets/scripts/playable/PlayableConfig';
 import { LoadingLayer } from '../assets/scripts/layers/LoadingLayer';
 import { LayerType, UIID, ALL_UI_IDS } from '../assets/scripts/ui/GameUIConfig';
 import { LayerManager } from '../assets/scripts/ui/LayerManager';
@@ -45,6 +46,8 @@ function resetStatics() {
   EventManager.clear();
   GamePage.current = null;
   PlatformManager.resetForTest();
+  setPlayableEnabledForTest(false);
+  setPlayableRuntimeActive(false);
   resetQualityForTest();
   game.frameRate = 60;
 }

@@ -10,6 +10,9 @@ import { BoardCallbacks, BoardDeps, BoardView } from '../game/BoardView';
 import { MAX_LEVEL } from '../game/GameConstants';
 import { GameModel } from '../game/GameModel';
 import { PlatformManager } from '../platform/PlatformManager';
+import { PLAYABLE_SETTINGS, isPlayableRuntimeActive } from '../playable/PlayableConfig';
+import { PlayableEndCard } from '../playable/PlayableEndCard';
+import { PlayableHint } from '../playable/PlayableHint';
 import { BaseComp } from '../ui/BaseComp';
 import { LayerManager } from '../ui/LayerManager';
 import { UIID } from '../ui/GameUIConfig';
@@ -70,11 +73,28 @@ export class GamePage extends BaseComp {
     this._winHandled = false;
     this._failHandled = false;
     this._building = false;
+    if (this._isPlayable()) {
+      PlayableHint.hide();
+      PlayableEndCard.hide();
+    }
     const board = this._board;
     if (board && board.isValid) board.clearLevel();
   }
 
+  private _isPlayable(): boolean {
+    return isPlayableRuntimeActive();
+  }
+
   private _bindUi(): void {
+    if (this._isPlayable()) {
+      // 试玩包不展示设置/刷新/排序/清除等完整版功能入口
+      const toolButtons = ['btn_setting', 'btn_shuaxin', 'btn_paixu', 'btn_xiaochu'];
+      for (let i = 0; i < toolButtons.length; i++) {
+        const btn = this.getNode(toolButtons[i]);
+        if (btn) btn.active = false;
+      }
+      return;
+    }
     this.bindClick('btn_setting', this.settingClick);
     this.bindClick('btn_shuaxin', this.refreshClick);
     this.bindClick('btn_paixu', this.sortClick);
@@ -192,11 +212,21 @@ export class GamePage extends BaseComp {
       if (this._enterToken === token) this._building = false;
     }
 
+    if (this._isPlayable()) {
+      PlayableEndCard.hide();
+      PlayableHint.show(PLAYABLE_SETTINGS.hintText);
+      return true;
+    }
     Analytics.trackStartLevel(levelId);
     return true;
   }
 
   async restartLevel(): Promise<boolean> {
+    if (this._isPlayable()) {
+      PlayableEndCard.hide();
+      PlayableHint.hide();
+      return this.enterLevel(PLAYABLE_SETTINGS.levelId);
+    }
     this._closeSettlementPopups();
     LayerManager.close(UIID.RefreshPage);
     LayerManager.close(UIID.SortPage);
@@ -237,6 +267,7 @@ export class GamePage extends BaseComp {
   // 按钮回调
   // -------------------------------------------------------------------------
   private settingClick(): void {
+    if (this._isPlayable()) return;
     AudioManager.playOneShot('button_ok');
     this.setPaused(true);
     LayerManager.open(UIID.SettingPage, { fromGame: true });
@@ -248,21 +279,21 @@ export class GamePage extends BaseComp {
   }
 
   private refreshClick(): void {
-    if (!this._canOpenTool()) return;
+    if (this._isPlayable() || !this._canOpenTool()) return;
     AudioManager.playOneShot('button_ok');
     this.setPaused(true);
     LayerManager.open(UIID.RefreshPage);
   }
 
   private sortClick(): void {
-    if (!this._canOpenTool()) return;
+    if (this._isPlayable() || !this._canOpenTool()) return;
     AudioManager.playOneShot('button_ok');
     this.setPaused(true);
     LayerManager.open(UIID.SortPage);
   }
 
   private vipClick(): void {
-    if (!this._canOpenTool()) return;
+    if (this._isPlayable() || !this._canOpenTool()) return;
     if (!this._model.canUseHelicopter()) {
       this.toast('VIP车位占用');
       return;
@@ -285,6 +316,13 @@ export class GamePage extends BaseComp {
     this._setChooseTip(false);
     const board = this._board;
     if (board) board.setChoosingVip(false);
+    if (this._isPlayable()) {
+      PlayableHint.hide();
+      PlayableEndCard.show('win', () => {
+        void this.restartLevel();
+      });
+      return;
+    }
     UserData.completeLevel(levelId);
     Analytics.trackFinishLevel(levelId, 'win');
     LayerManager.open(UIID.SuccessPage, { levelId });
@@ -305,6 +343,13 @@ export class GamePage extends BaseComp {
     this._setChooseTip(false);
     const board = this._board;
     if (board) board.setChoosingVip(false);
+    if (this._isPlayable()) {
+      PlayableHint.hide();
+      PlayableEndCard.show('fail', () => {
+        void this.restartLevel();
+      });
+      return;
+    }
     Analytics.trackFinishLevel(this._levelId, 'fail');
     LayerManager.open(UIID.RevivePage, { levelId: this._levelId });
   }
@@ -352,6 +397,7 @@ export class GamePage extends BaseComp {
   private onCarTap(carId: string): void {
     const model = this._model;
     const board = this._board;
+    if (this._isPlayable()) PlayableHint.hide();
     if (this._choosingVip) {
       // 选车状态保持暂停；点击目标时临时放开模型暂停以执行起飞
       model.setPaused(false);
@@ -397,6 +443,10 @@ export class GamePage extends BaseComp {
 
   private onParkingTap(index: number): void {
     const model = this._model;
+    if (this._isPlayable()) {
+      PlayableHint.hide();
+      return;
+    }
     if (index === 4) {
       PlatformManager.instance.shareGame(
         () => {
